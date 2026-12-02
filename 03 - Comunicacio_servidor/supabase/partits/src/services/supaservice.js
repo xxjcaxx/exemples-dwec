@@ -1,4 +1,8 @@
-export {getTable, register,login, patchTable, dowloadFile, uploadFile}
+import { from } from 'rxjs';
+
+
+
+export {getTable, getTableObservable, register,login, patchTable, dowloadFile, uploadFile}
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL; 
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY;
@@ -17,6 +21,11 @@ async function getTable(table, params = {}) {
     throw new Error(`Error Supabase ${response.status}: ${await response.text()}`);
   }
   return response.json();
+}
+
+function getTableObservable(table, params = {}) {
+  const query = new URLSearchParams({ select: '*', ...params });
+  return from(getTable(table, params));
 }
 
 async function register(registerData){
@@ -49,17 +58,19 @@ async function login(loginData){
   }
   const loginRespose = await response.json();
   localStorage.setItem("token", loginRespose.access_token);
+  localStorage.setItem("userId", loginRespose.user.id);
   return loginRespose;
 }
 
 async function patchTable(table, id, data) {
   const query = new URLSearchParams({ id: `eq.${id}` });
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}?${query}`, {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
     method: "PATCH",
     headers: {
       apikey: SUPABASE_KEY,
       "Content-Type": "application/json",
       Authorization: `Bearer ${localStorage.getItem("token") || API_KEY}`,
+      Prefer: "return=representation"
     },
     body: data
   });
@@ -85,13 +96,17 @@ async function dowloadFile(bucketName, filePath) {
 }
 
 async function uploadFile(bucketName, filePath, file) {
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  console.log("Uploading file:", file.name, "to bucket:", bucketName, "at path:", filePath);
   const response = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucketName}/${filePath}`, {
     method: "POST",
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${localStorage.getItem("token") || API_KEY}`,
+      "x-upsert": true
     },
-    body: file
+    body: formData
   });
 
   if (!response.ok) {
