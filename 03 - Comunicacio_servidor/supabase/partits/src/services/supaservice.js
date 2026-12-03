@@ -1,11 +1,12 @@
-import { from } from 'rxjs';
+import { from, BehaviorSubject } from 'rxjs';
 
 
-
-export {getTable, getTableObservable, register,login, patchTable, dowloadFile, uploadFile}
+export {getTable, getTableObservable, filterPartitsObservable, partitsSubject, getTableSubject, filterPartits,  register,login, patchTable, dowloadFile, uploadFile}
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL; 
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY;
+
+const partitsSubject = new BehaviorSubject([]);
 
 
 async function getTable(table, params = {}) {
@@ -26,6 +27,23 @@ async function getTable(table, params = {}) {
 function getTableObservable(table, params = {}) {
   const query = new URLSearchParams({ select: '*', ...params });
   return from(getTable(table, params));
+}
+
+async function getTableSubject(table, params = {}) {
+  const query = new URLSearchParams({ select: '*', ...params });
+    const partits = await getTable(table, query);
+  partitsSubject.next(partits);
+}
+
+function filterPartitsObservable(table, searchCriteria) {
+  const query = searchCriteria ? {home_team: `ilike.*${searchCriteria}*`} : {};
+  return from(getTable(table, query));
+}
+
+async function filterPartits(table, searchCriteria) {
+  const query = searchCriteria ? {home_team: `ilike.*${searchCriteria}*`} : {};
+  const partits = await getTable(table, query);
+  partitsSubject.next(partits);
 }
 
 async function register(registerData){
